@@ -1,0 +1,20 @@
+# dependencies / build artifacts
+node_modules/
+
+# local watcher state
+scripts/.watch.pid
+scripts/.watch.log
+*.log
+
+# clasp local link (machine-specific; recreate with scripts/setup-gas.sh)
+backend/.clasp.json
+
+# secrets — never commit these
+*.secret
+.env
+credentials.json
+token*.json
+
+# OS cruft
+.DS_Store
+Thumbs.db
