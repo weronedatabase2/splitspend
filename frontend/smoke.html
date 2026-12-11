@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SplitSpend — UI smoke harness</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    /* Theme bootstrap (same as index.html) + ?theme= override for screenshots. */
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('theme')) localStorage.setItem('splitspend_theme', q.get('theme'));
+      var t = localStorage.getItem('splitspend_theme');
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <style>
+    /* Freeze entry animations so screenshots show the final state. */
+    *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+  <div id="config-banner"></div>
+
+  <script src="config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/sync.js"></script>
+  <script>
+    /* ---------- fake backend for UI smoke testing ---------- */
+    window.__errors = [];
+    window.addEventListener('error', (e) => {
+      window.__errors.push((e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e.reason;
+      window.__errors.push('promise: ' + ((r && r.message) || String(r)));
+    });
+
+    const MEMBERS = [
+      { userId: 'u1', name: 'Test User', email: 'test@example.com', role: 'owner', joinedAt: '2026-01-01T00:00:00Z' },
+      { userId: 'u2', name: 'Alice', email: 'alice@example.com', role: 'member', joinedAt: '2026-01-02T00:00:00Z' },
+      { userId: 'u3', name: 'Bob', email: 'bob@example.com', role: 'member', joinedAt: '2026-01-03T00:00:00Z' }
+    ];
+    const GROUPS = [
+      { groupId: 'g1', name: 'Lisbon Trip', type: 'trip', currency: 'EUR', ownerId: 'u1', inviteCode: 'K7MP2Q', syncSecret: 's1', createdAt: '2026-01-01T00:00:00Z', memberCount: 3, isOwner: true, isMember: true },
+      { groupId: 'g2', name: 'Family Home', type: 'family', currency: 'USD', ownerId: 'u2', inviteCode: 'FAM123', syncSecret: 's2', createdAt: '2026-02-01T00:00:00Z', memberCount: 2, isOwner: false, isMember: true }
+    ];
+    const CATEGORIES = [
+      { categoryId: 'c1', name: 'Food', icon: '🍕', color: '#ef4444' },
+      { categoryId: 'c2', name: 'Transport', icon: '🚕', color: '#3b82f6' },
+      { categoryId: 'c3', name: 'Stay', icon: '🏨', color: '#8b5cf6' }
+    ];
+    const WALLETS = [
+      { walletId: 'w1', name: 'Cash', currency: 'EUR', balance: 120.5, isShared: true },
+      { walletId: 'w2', name: 'Bank', currency: 'EUR', balance: 840.0, isShared: true }
+    ];
+    const EXPENSES = [
+      { expenseId: 'e1', groupId: 'g1', type: 'expense', payerId: 'u1', amount: 84.2, currency: 'EUR', fxRate: 1, baseAmount: 84.2, categoryId: 'c1', walletId: 'w1', note: 'Dinner at Time Out', date: '2026-12-08', createdAt: '2026-12-08T19:00:00Z', createdBy: 'u1', splitMode: 'equal' },
+      { expenseId: 'e2', groupId: 'g1', type: 'expense', payerId: 'u2', amount: 210.0, currency: 'EUR', fxRate: 1, baseAmount: 210.0, categoryId: 'c3', walletId: 'w2', note: 'Airbnb 3 nights', date: '2026-12-07', createdAt: '2026-12-07T10:00:00Z', createdBy: 'u2', splitMode: 'equal' },
+      { expenseId: 'e3', groupId: 'g1', type: 'expense', payerId: 'u3', amount: 25.0, currency: 'EUR', fxRate: 1, baseAmount: 25.0, categoryId: 'c2', walletId: 'w1', note: 'Metro day pass', date: '2026-12-05', createdAt: '2026-12-05T09:00:00Z', createdBy: 'u3', splitMode: 'exact' },
+      { expenseId: 'e4', groupId: 'g1', type: 'income', payerId: 'u2', amount: 500.0, currency: 'EUR', fxRate: 1, baseAmount: 500.0, categoryId: '', walletId: 'w2', note: 'ATM top-up', date: '2026-12-01', createdAt: '2026-12-01T08:00:00Z', createdBy: 'u2', splitMode: '' },
+      { expenseId: 'e5', groupId: 'g1', type: 'expense', payerId: 'u1', amount: 46.0, currency: 'EUR', fxRate: 1, baseAmount: 46.0, categoryId: 'c1', walletId: 'w1', note: 'Pastéis de nata', date: '2026-11-20', createdAt: '2026-11-20T15:00:00Z', createdBy: 'u1', splitMode: 'equal' }
+    ];
+    function summaryFor(groupId) {
+      const g = GROUPS.find(x => x.groupId === groupId) || GROUPS[0];
+      return {
+        group: { groupId: g.groupId, currency: g.currency },
+        month: '2026-12',
+        totals: { expense: 319.2, income: 500, net: 180.8 },
+        byCategory: [
+          { categoryId: 'c1', name: 'Food', icon: '🍕', color: '#ef4444', total: 84.2 },
+          { categoryId: 'c3', name: 'Stay', icon: '🏨', color: '#8b5cf6', total: 210.0 },
+          { categoryId: 'c2', name: 'Transport', icon: '🚕', color: '#3b82f6', total: 25.0 }
+        ],
+        byMember: [
+          { userId: 'u1', name: 'Test User', paid: 130.2, share: 106.4, net: 23.8 },
+          { userId: 'u2', name: 'Alice', paid: 210.0, share: 106.4, net: 103.6 },
+          { userId: 'u3', name: 'Bob', paid: 25.0, share: 106.4, net: -81.4 }
+        ],
+        trend: [
+          { month: '2026-07', expense: 120, income: 0 }, { month: '2026-08', expense: 340, income: 100 },
+          { month: '2026-09', expense: 90, income: 0 }, { month: '2026-10', expense: 410, income: 200 },
+          { month: '2026-11', expense: 46, income: 0 }, { month: '2026-12', expense: 319.2, income: 500 }
+        ],
+        nets: { u1: 23.8, u2: 103.6, u3: -81.4 },
+        settlements: [{ fromUserId: 'u3', fromName: 'Bob', toUserId: 'u1', toName: 'Test User', amount: 40.7 },
+                      { fromUserId: 'u3', fromName: 'Bob', toUserId: 'u2', toName: 'Alice', amount: 40.7 }],
+        budgets: [{ categoryId: 'c1', categoryName: 'Food', categoryIcon: '🍕', spent: 84.2, limitAmount: 200, remaining: 115.8 }],
+        wallets: WALLETS,
+        version: 1
+      };
+    }
+    const STUBS = {
+      me: () => ({ user: MEMBERS[0], groups: GROUPS }),
+      listMyGroups: () => GROUPS,
+      getGroup: (p) => ({
+        group: GROUPS.find(g => g.groupId === p.groupId) || GROUPS[0],
+        members: MEMBERS, wallets: WALLETS, categories: CATEGORIES,
+        budgets: summaryFor(p.groupId).budgets, recurring: [], version: 1
+      }),
+      listExpenses: () => ({ expenses: EXPENSES, total: EXPENSES.length, version: 1 }),
+      listPayments: () => ({ payments: [] }),
+      listActivity: () => [],
+      groupSummary: (p) => summaryFor(p.groupId),
+      getVersions: () => ({}),
+      getExpense: () => ({ expense: EXPENSES[0], splits: [{ userId: 'u1', name: 'Test User', amountOwed: 28.07 }, { userId: 'u2', name: 'Alice', amountOwed: 28.07 }, { userId: 'u3', name: 'Bob', amountOwed: 28.06 }], comments: [] })
+    };
+    Api.call = async function (action, payload) {
+      const fn = STUBS[action];
+      if (fn) return fn(payload || {});
+      return {};
+    };
+  </script>
+  <script src="js/store.js"></script>
+  <script src="js/views/auth.js"></script>
+  <script src="js/views/dashboard.js"></script>
+  <script src="js/views/expense-form.js"></script>
+  <script src="js/views/reports.js"></script>
+  <script src="js/views/group.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search);
+      const view = q.get('view');
+      if (view === 'group') location.hash = '#/group/g1/expenses';
+      else if (view === 'reports') location.hash = '#/group/g1/reports';
+      else if (view === 'settle') location.hash = '#/group/g1/settle';
+      else if (view === 'wallets') location.hash = '#/group/g1/wallets';
+      else if (view === 'login') location.hash = '#/login';
+
+      // Surface JS errors right away so headless screenshots show them.
+      const report = () => {
+        const old = document.getElementById('smoke-banner');
+        if (old) old.remove();
+        const d = document.createElement('div');
+        d.id = 'smoke-banner';
+        if (window.__errors.length) {
+          d.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#7f1d1d;color:#fff;z-index:999;padding:8px 12px;font:12px/1.4 monospace;white-space:pre-wrap';
+          d.textContent = 'JS ERRORS (' + window.__errors.length + '): ' + window.__errors.join(' | ');
+        } else {
+          d.style.cssText = 'position:fixed;bottom:0;left:0;background:#14532d;color:#fff;z-index:999;padding:3px 8px;font:11px monospace;opacity:.85';
+          d.textContent = 'smoke: no JS errors';
+        }
+        document.body.appendChild(d);
+      };
+      report();
+      window.addEventListener('load', () => setTimeout(report, 300));
+    })();
+  </script>
+</body>
+</html>
