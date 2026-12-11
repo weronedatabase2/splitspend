@@ -152,7 +152,15 @@
         document.body.appendChild(d);
       };
       report();
-      window.addEventListener('load', () => setTimeout(report, 300));
+      // ?modal=expense|wallet auto-opens the matching dialog after the view renders,
+      // so headless screenshots can verify modal layout on small screens.
+      const modal = q.get('modal');
+      window.addEventListener('load', () => setTimeout(() => {
+        const sel = modal === 'expense' ? '#fab-add' : modal === 'wallet' ? '#wallet-add' : null;
+        const el = sel && document.querySelector(sel);
+        if (el) el.click();
+        setTimeout(report, 400);
+      }, 600));
     })();
   </script>
 </body>
