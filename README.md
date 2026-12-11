@@ -1,5 +1,7 @@
 # SplitSpend 💸
 
+**Live demo:** https://weronedatabase2.github.io/splitspend/ (GitHub Pages, served from `main`)
+
 A hybrid of **Spendee** and **Splitwise** in one self-hosted app:
 
 - **Spendee side:** wallets (shared + personal), categories with icons/colors,
