@@ -12,14 +12,15 @@ const App = (() => {
     opts = opts || {};
     const back = opts.back
       ? `<a class="btn btn-ghost btn-icon" href="${esc(opts.back)}" aria-label="Back">←</a>` : '';
-    const title = opts.title ? `<span class="tb-title" style="font-weight:700">${esc(opts.title)}</span>` : '';
+    const title = opts.title ? `<span class="tb-title">${esc(opts.title)}</span>` : '';
     const right = opts.right || userMenuHTML();
     return `
       <div class="topbar">
         ${back}
-        <span class="logo" id="logo-link">💸 SplitSpend</span>
+        <span class="logo" id="logo-link" title="Go to your groups">💸<span class="logo-text">SplitSpend</span></span>
         ${title}
         <span class="spacer"></span>
+        <button class="btn btn-ghost btn-icon theme-toggle" title="Toggle theme">🌙</button>
         ${right}
       </div>`;
   }
@@ -46,12 +47,13 @@ const App = (() => {
   return { topbarHTML, shellHTML, onUnauthorized, userMenuHTML };
 })();
 
-/** Topbar nav links (dashboard-style pages). */
+/** Topbar nav links (dashboard-style pages), with active highlighting. */
 function activeNav(key) {
+  const cls = (k) => key === k ? 'nav-active' : '';
   return `
-    <a class="btn btn-ghost btn-sm ${key === 'groups' ? '' : ''}" href="#/groups">Groups</a>
-    <a class="btn btn-ghost btn-sm" href="#/profile">Profile</a>
-    <button class="btn btn-ghost btn-sm" onclick="App.onUnauthorized && (function(){Store.clearSession();location.hash='#/login';})()">Sign out</button>`;
+    <a class="btn btn-ghost btn-sm ${cls('groups')}" href="#/groups">Groups</a>
+    <a class="btn btn-ghost btn-sm ${cls('profile')}" href="#/profile">Profile</a>
+    <button class="btn btn-ghost btn-sm" id="logout-btn" title="Sign out">Sign out</button>`;
 }
 
 /* ==================================================================
@@ -118,15 +120,17 @@ const Router = (() => {
     }
 
     if (route.view === 'home' || route.view === 'groups') {
+      window.scrollTo(0, 0);
       await DashboardView.render();
       return;
     }
     if (route.view === 'group') {
       if (!route.groupId) { location.hash = '#/groups'; return; }
+      window.scrollTo(0, 0);
       await GroupView.render(route.groupId, route.tab);
       return;
     }
-    if (route.view === 'profile') { renderProfile(); return; }
+    if (route.view === 'profile') { window.scrollTo(0, 0); renderProfile(); return; }
 
     location.hash = '#/groups';
   }
@@ -230,7 +234,7 @@ window.addEventListener('ss:change', (ev) => {
     const gid = hash.split('/')[2];
     if (!detail.groupId || detail.groupId === gid) GroupView.onSyncChange();
   } else if (hash === '#/groups' || hash === '#/' || hash === '') {
-    DashboardView.refresh();
+    DashboardView.refresh(detail);
   }
 });
 

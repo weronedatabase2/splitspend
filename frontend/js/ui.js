@@ -79,19 +79,120 @@ function avatarHTML(name, cls) {
   return `<span class="avatar ${cls || ''}" style="background:${Colors.forString(name)}" title="${esc(name)}">${esc(Fmt.initials(name))}</span>`;
 }
 
+/* ---------- theme ---------- */
+const Theme = (() => {
+  const KEY = 'splitspend_theme';
+
+  function saved() {
+    try {
+      const v = localStorage.getItem(KEY);
+      return (v === 'light' || v === 'dark') ? v : null;
+    } catch (e) { return null; }
+  }
+
+  function current() {
+    const attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'light' || attr === 'dark') return attr;
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+
+  function apply(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) { /* private mode */ }
+    updateToggleButtons();
+  }
+
+  function toggle() {
+    apply(current() === 'dark' ? 'light' : 'dark');
+  }
+
+  function updateToggleButtons() {
+    const dark = current() === 'dark';
+    document.querySelectorAll('.theme-toggle').forEach(btn => {
+      btn.textContent = dark ? '☀️' : '🌙';
+      btn.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
+      btn.setAttribute('aria-label', btn.title);
+    });
+  }
+
+  function init() {
+    // The inline <head> script already applied any saved theme before first
+    // paint; here we just keep the toggle buttons in sync and follow the OS
+    // while the user has not made an explicit choice.
+    updateToggleButtons();
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').addEventListener) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (!saved()) updateToggleButtons();
+      });
+    }
+  }
+
+  return { init, toggle, current, apply };
+})();
+
 /* ---------- toasts ---------- */
+const TOAST_ICONS = { success: '✓', error: '✕', info: 'ℹ' };
+
 function toast(msg, type, ms) {
   const root = document.getElementById('toast-root');
   if (!root) return;
   const el = document.createElement('div');
   el.className = 'toast ' + (type || '');
-  el.textContent = msg;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.innerHTML = `<span class="toast-icon">${TOAST_ICONS[type] || 'ℹ'}</span><span>${esc(msg)}</span>`;
   root.appendChild(el);
+  // Keep at most 3 toasts on screen.
+  while (root.children.length > 3) root.removeChild(root.firstChild);
   setTimeout(() => {
-    el.style.transition = 'opacity .3s ease';
-    el.style.opacity = '0';
-    setTimeout(() => el.remove(), 320);
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), 260);
   }, ms || 2600);
+}
+
+/* ---------- animated numbers ---------- */
+function countUp(el, to, fmt, ms) {
+  if (!el) return;
+  const target = Number(to) || 0;
+  const format = fmt || ((n) => String(Math.round(n)));
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || ms === 0) { el.textContent = format(target); return; }
+  const dur = ms || 650;
+  const start = performance.now();
+  function frame(now) {
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+    el.textContent = format(target * eased);
+    if (t < 1) requestAnimationFrame(frame);
+    else el.textContent = format(target);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- password visibility toggles ---------- */
+function enhancePasswordToggles(root) {
+  (root || document).querySelectorAll('input[type="password"]').forEach(inp => {
+    if (inp.dataset.pwEnhanced) return;
+    inp.dataset.pwEnhanced = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'pass-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pass-toggle';
+    btn.textContent = '👁';
+    btn.title = 'Show password';
+    btn.setAttribute('aria-label', 'Show password');
+    btn.addEventListener('click', () => {
+      const showing = inp.type === 'text';
+      inp.type = showing ? 'password' : 'text';
+      btn.textContent = showing ? '👁' : '🙈';
+      btn.title = showing ? 'Show password' : 'Hide password';
+      btn.setAttribute('aria-label', btn.title);
+      inp.focus();
+    });
+    wrap.appendChild(btn);
+  });
 }
 
 /* ---------- modals ---------- */
@@ -104,22 +205,34 @@ const Modal = {
    */
   open(title, html, opts) {
     opts = opts || {};
+    const titleId = 'mt_' + Math.random().toString(36).slice(2, 8);
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.innerHTML = `
-      <div class="modal ${opts.wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true">
+      <div class="modal ${opts.wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
         <div class="modal-head">
-          <h2>${esc(title)}</h2>
+          <h2 id="${titleId}">${esc(title)}</h2>
           <button class="btn btn-ghost btn-icon modal-close" aria-label="Close">✕</button>
         </div>
         <div class="modal-body">${html}</div>
       </div>`;
     document.getElementById('modal-root').appendChild(overlay);
+    document.body.classList.add('ss-modal-open');
+
+    const prevFocus = document.activeElement;
+    let closed = false;
 
     const close = () => {
+      if (closed) return;
+      closed = true;
       overlay.remove();
       Modal._stack = Modal._stack.filter(m => m !== handle);
-      document.removeEventListener('keydown onKey');
+      document.removeEventListener('keydown', onKey, true);
+      if (!Modal._stack.length) document.body.classList.remove('ss-modal-open');
+      // Restore focus to whatever opened the modal (buttons, rows, …).
+      if (prevFocus && document.contains(prevFocus)) {
+        try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+      }
       if (opts.onClose) opts.onClose();
     };
     const handle = { close, root: overlay };
@@ -130,15 +243,30 @@ const Modal = {
       if (ev.target === overlay) close();
     });
     const onKey = (ev) => {
+      const top = Modal._stack[Modal._stack.length - 1];
       if (ev.key === 'Escape') {
-        const top = Modal._stack[Modal._stack.length - 1];
-        if (top === handle) close();
+        if (top === handle) { ev.stopPropagation(); close(); }
+        return;
+      }
+      // Focus trap: keep Tab cycling inside the topmost modal.
+      if (ev.key === 'Tab' && top === handle) {
+        const focusables = overlay.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (ev.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+          ev.preventDefault(); last.focus();
+        } else if (!ev.shiftKey && document.activeElement === last) {
+          ev.preventDefault(); first.focus();
+        }
       }
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     handle._onKey = onKey;
 
-    const firstInput = overlay.querySelector('input, select, textarea');
+    const firstInput = overlay.querySelector('.modal-body input:not([type="hidden"]), .modal-body select, .modal-body textarea');
     if (firstInput) setTimeout(() => firstInput.focus(), 60);
     return handle;
   },
@@ -146,6 +274,10 @@ const Modal = {
   closeTop() {
     const top = Modal._stack[Modal._stack.length - 1];
     if (top) top.close();
+  },
+
+  isOpen() {
+    return Modal._stack.length > 0;
   }
 };
 
@@ -153,6 +285,8 @@ const Modal = {
 function confirmDialog(message, opts) {
   opts = opts || {};
   return new Promise((resolve) => {
+    let settled = false;
+    const done = (val) => { if (!settled) { settled = true; resolve(val); } };
     const html = `
       <p style="margin:4px 0 18px">${esc(message)}</p>
       <div class="row">
@@ -160,13 +294,16 @@ function confirmDialog(message, opts) {
         <button class="btn ${opts.danger ? 'btn-danger' : 'btn-primary'}" data-act="ok">${esc(opts.okText || 'Confirm')}</button>
       </div>`;
     const m = Modal.open(opts.title || 'Are you sure?', html, {
-      onClose: () => resolve(false)
+      onClose: () => done(false)
     });
-    m.root.querySelector('[data-act="cancel"]').addEventListener('click', () => { m.close(); });
+    // Default focus lands on Cancel so Enter can never trigger a destructive
+    // action by accident.
+    const cancelBtn = m.root.querySelector('[data-act="cancel"]');
+    setTimeout(() => cancelBtn.focus(), 60);
+    cancelBtn.addEventListener('click', () => m.close());
     m.root.querySelector('[data-act="ok"]').addEventListener('click', () => {
-      m.root.remove();
-      Modal._stack = Modal._stack.filter(x => x !== m);
-      resolve(true);
+      done(true);
+      m.close();
     });
   });
 }
