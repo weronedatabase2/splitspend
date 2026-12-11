@@ -2,9 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="SplitSpend — a hybrid of Spendee and Splitwise: shared budgets, wallets and bill splitting backed by Google Sheets.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" id="theme-color-meta" content="#f4f5fb">
   <title>SplitSpend — Spendee × Splitwise</title>
+  <script>
+    /* Apply the saved (or OS) theme before first paint to avoid a flash. */
+    (function () {
+      try {
+        var t = localStorage.getItem('splitspend_theme');
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t);
+        }
+      } catch (e) { /* private mode */ }
+    })();
+  </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E💸%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/app.css">
 </head>

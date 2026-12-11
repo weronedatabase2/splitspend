@@ -34,23 +34,32 @@ const ReportsView = (() => {
         <div class="page-head" style="margin-bottom:8px">
           <h1 style="font-size:18px">Reports</h1>
           <div class="spacer"></div>
-          <select class="select" id="rpt-month" style="width:auto">${monthOpts}</select>
+          <select class="select" id="rpt-month" style="width:auto" aria-label="Report month">${monthOpts}</select>
           <button class="btn btn-sm" id="rpt-csv">⬇ Export CSV</button>
         </div>
       </div>
 
-      <div class="grid grid-3">
-        <div class="card center">
-          <div class="tiny">Spent in ${esc(s.month)}</div>
-          <div style="font-size:24px;font-weight:800;color:var(--danger)">${Fmt.money(s.totals.expense, cur)}</div>
+      <div class="stats-strip">
+        <div class="stat-card is-danger">
+          <div class="stat-icon">💸</div>
+          <div style="min-width:0">
+            <div class="stat-value" data-count="${s.totals.expense}" data-currency="${esc(cur)}">${Fmt.money(s.totals.expense, cur)}</div>
+            <div class="stat-label">Spent · ${esc(s.month)}</div>
+          </div>
         </div>
-        <div class="card center">
-          <div class="tiny">Income in ${esc(s.month)}</div>
-          <div style="font-size:24px;font-weight:800;color:var(--success)">${Fmt.money(s.totals.income, cur)}</div>
+        <div class="stat-card is-success">
+          <div class="stat-icon">💰</div>
+          <div style="min-width:0">
+            <div class="stat-value" data-count="${s.totals.income}" data-currency="${esc(cur)}">${Fmt.money(s.totals.income, cur)}</div>
+            <div class="stat-label">Income · ${esc(s.month)}</div>
+          </div>
         </div>
-        <div class="card center">
-          <div class="tiny">Net</div>
-          <div style="font-size:24px;font-weight:800">${Fmt.money(s.totals.net, cur)}</div>
+        <div class="stat-card ${s.totals.net >= 0 ? 'is-success' : 'is-danger'}">
+          <div class="stat-icon">⚖️</div>
+          <div style="min-width:0">
+            <div class="stat-value" data-count="${s.totals.net}" data-currency="${esc(cur)}">${Fmt.money(s.totals.net, cur)}</div>
+            <div class="stat-label">Net</div>
+          </div>
         </div>
       </div>
 
@@ -87,8 +96,23 @@ const ReportsView = (() => {
     });
     document.getElementById('rpt-csv').addEventListener('click', exportCSV);
 
+    // Animate the headline numbers.
+    body.querySelectorAll('.stat-value[data-count]').forEach(el => {
+      const target = Number(el.getAttribute('data-count')) || 0;
+      const currency = el.getAttribute('data-currency') || '';
+      countUp(el, target, (n) => Fmt.money(n, currency), 550);
+    });
+
     drawCategoryChart(s);
     drawTrendChart(s);
+  }
+
+  /** Read a CSS custom property from :root (used to theme Chart.js). */
+  function cssVar(name, fallback) {
+    try {
+      const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    } catch (e) { return fallback; }
   }
 
   function monthOptions() {
@@ -188,9 +212,21 @@ const ReportsView = (() => {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom' } },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: cssVar('--text-2', '#5b6980'), usePointStyle: true, boxWidth: 8 } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ' ' + Fmt.money(ctx.parsed.y != null ? ctx.parsed.y : ctx.parsed, Store.group.group.currency)
+            }
+          }
+        },
         scales: {
-          y: { beginAtZero: true }
+          x: { ticks: { color: cssVar('--text-3', '#9aa9c0') }, grid: { display: false } },
+          y: {
+            beginAtZero: true,
+            ticks: { color: cssVar('--text-3', '#9aa9c0') },
+            grid: { color: cssVar('--border', '#e3e7f0') }
+          }
         }
       }
     });

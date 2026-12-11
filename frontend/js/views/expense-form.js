@@ -51,8 +51,11 @@ const ExpenseForm = (() => {
         <div class="row">
           <div class="field" style="flex:2">
             <label for="ef-amount">Amount</label>
-            <input class="input input-amount" id="ef-amount" type="number" inputmode="decimal" step="0.01" min="0.01"
-                   placeholder="0.00" value="${state.amount}" required>
+            <div class="amount-wrap">
+              <span class="amount-prefix" id="ef-amount-prefix">${esc(state.currency)}</span>
+              <input class="input input-amount" id="ef-amount" type="number" inputmode="decimal" step="0.01" min="0.01"
+                     placeholder="0.00" value="${state.amount}" required>
+            </div>
           </div>
           <div class="field">
             <label for="ef-currency">Currency</label>
@@ -301,6 +304,8 @@ const ExpenseForm = (() => {
     });
     curSel.addEventListener('change', () => {
       state.currency = curSel.value;
+      const prefixEl = root.querySelector('#ef-amount-prefix');
+      if (prefixEl) prefixEl.textContent = state.currency;
       if (state.currency === groupCurrency) state.fxRate = 1;
       root.querySelector('#ef-fx').value = state.fxRate;
       updateFxVisibility();

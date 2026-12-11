@@ -7,6 +7,7 @@ const AuthView = (() => {
   function shell(inner, mode) {
     return `
       <div class="auth-wrap">
+        <button class="btn btn-ghost btn-icon theme-toggle auth-theme" title="Toggle theme" aria-label="Toggle theme">🌙</button>
         <div class="auth-card">
           <div class="auth-logo">
             <div class="l-emoji">💸</div>
@@ -209,6 +210,10 @@ const AuthView = (() => {
   function mount(html) {
     const app = document.getElementById('app');
     app.innerHTML = html;
+    enhancePasswordToggles(app);
+    // Focus the first field for fast keyboard entry.
+    const first = app.querySelector('.auth-card input');
+    if (first && !matchMedia('(pointer:coarse)').matches) setTimeout(() => first.focus(), 80);
   }
 
   return { renderLogin, renderRegister, renderForgot, renderReset };

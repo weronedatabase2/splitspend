@@ -99,6 +99,8 @@ const Theme = (() => {
   function apply(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     try { localStorage.setItem(KEY, theme); } catch (e) { /* private mode */ }
+    const meta = document.getElementById('theme-color-meta');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0c0e15' : '#f4f5fb');
     updateToggleButtons();
   }
 
@@ -117,8 +119,11 @@ const Theme = (() => {
 
   function init() {
     // The inline <head> script already applied any saved theme before first
-    // paint; here we just keep the toggle buttons in sync and follow the OS
-    // while the user has not made an explicit choice.
+    // paint; here we just keep the toggle buttons + theme-color meta in sync
+    // and follow the OS while the user has not made an explicit choice.
+    // (No apply() here — that would persist the OS theme and pin it forever.)
+    const meta = document.getElementById('theme-color-meta');
+    if (meta) meta.setAttribute('content', current() === 'dark' ? '#0c0e15' : '#f4f5fb');
     updateToggleButtons();
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').addEventListener) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
