@@ -147,7 +147,10 @@
           d.textContent = 'JS ERRORS (' + window.__errors.length + '): ' + window.__errors.join(' | ');
         } else {
           d.style.cssText = 'position:fixed;bottom:0;left:0;background:#14532d;color:#fff;z-index:999;padding:3px 8px;font:11px monospace;opacity:.85';
-          d.textContent = 'smoke: no JS errors';
+          const overflow = document.documentElement.scrollWidth - window.innerWidth;
+          d.textContent = overflow > 1
+            ? 'smoke: no JS errors — H-OVERFLOW ' + overflow + 'px'
+            : 'smoke: no JS errors';
         }
         document.body.appendChild(d);
       };
