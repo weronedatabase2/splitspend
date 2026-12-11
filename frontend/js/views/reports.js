@@ -187,7 +187,7 @@ const ReportsView = (() => {
     const canvas = document.getElementById('chart-trend');
     if (!canvas) return;
     if (!window.Chart) {
-      canvas.parentNode.innerHTML = `<pre class="small" style="overflow:auto">${s.trend.map(t => t.month + ': ' + Fmt.money(t.expense, Store.group.group.currency) + ' out, ' + Fmt.money(t.income, Store.group.group.currency) + ' in').join('\n')}</pre>`;
+      canvas.parentNode.innerHTML = `<pre class="small" style="white-space:pre-wrap;overflow-wrap:anywhere">${s.trend.map(t => t.month + ': ' + Fmt.money(t.expense, Store.group.group.currency) + ' out, ' + Fmt.money(t.income, Store.group.group.currency) + ' in').join('\n')}</pre>`;
       return;
     }
     const chart = new Chart(canvas, {

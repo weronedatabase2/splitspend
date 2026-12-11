@@ -203,9 +203,9 @@ body.ss-modal-open { overflow: hidden; }
 
 .topbar {
   position: sticky; top: 0; z-index: 40;
-  display: flex; align-items: center; gap: 12px;
-  height: var(--topbar-h);
-  padding: 0 18px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  min-height: var(--topbar-h);
+  padding: 8px 18px;
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   backdrop-filter: blur(14px) saturate(1.4);
@@ -226,8 +226,7 @@ body.ss-modal-open { overflow: hidden; }
 .topbar .spacer { flex: 1; }
 .topbar .tb-title {
   font-weight: 700; font-size: 16px;
-  max-width: 38vw;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .topbar .conn-dot {
   display: inline-flex; align-items: center; gap: 6px;
@@ -250,9 +249,8 @@ body.ss-modal-open { overflow: hidden; }
 }
 
 @media (max-width: 560px) {
-  .topbar { padding: 0 12px; gap: 8px; }
+  .topbar { padding: 8px 12px; gap: 6px 8px; }
   .topbar .logo .logo-text { display: none; }
-  .topbar .tb-title { max-width: 30vw; }
 }
 
 /* ---------- buttons ---------- */
@@ -423,9 +421,9 @@ body.ss-modal-open { overflow: hidden; }
 .stat-card .stat-value {
   font-size: 19px; font-weight: 800; letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
-.stat-card .stat-label { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-card .stat-label { font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
 .stat-card.is-danger .stat-value { color: var(--danger); }
 .stat-card.is-success .stat-value { color: var(--success); }
 
@@ -489,8 +487,8 @@ button.chip:active { transform: scale(.96); }
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
 }
 .group-card .gc-headtext { flex: 1; min-width: 0; }
-.group-card .gc-name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.group-card .gc-meta { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-card .gc-name { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.group-card .gc-meta { font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
 .group-card .gc-balance { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
 .group-card .gc-balance-label { font-size: 12px; color: var(--text-3); }
 
@@ -504,11 +502,11 @@ button.chip:active { transform: scale(.96); }
 .gc-stat .gc-stat-label {
   font-size: 11px; color: var(--text-3);
   text-transform: uppercase; letter-spacing: .05em; font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .gc-stat .gc-stat-value {
   font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .gc-stat .gc-stat-value.is-pos { color: var(--success); }
 .gc-stat .gc-stat-value.is-neg { color: var(--danger); }
@@ -572,8 +570,8 @@ button.chip:active { transform: scale(.96); }
   box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .12);
 }
 .expense-row .er-main { flex: 1; min-width: 0; }
-.expense-row .er-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.expense-row .er-sub { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.expense-row .er-title { font-weight: 600; overflow-wrap: anywhere; }
+.expense-row .er-sub { font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
 .expense-row .er-amounts { text-align: right; flex-shrink: 0; }
 .expense-row .er-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
 .expense-row .er-orig { font-size: 12px; color: var(--text-3); }
@@ -720,7 +718,7 @@ button.chip:active { transform: scale(.96); }
   padding: 8px 4px; border-bottom: 1px solid var(--border);
 }
 .split-participant:last-child { border-bottom: none; }
-.split-participant .sp-name { flex: 1; font-weight: 600; font-size: 14px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.split-participant .sp-name { flex: 1; font-weight: 600; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .split-participant input[type="number"], .split-participant input[type="text"] { width: 110px; text-align: right; }
 .split-participant input:disabled { color: var(--text-3); }
 
@@ -767,12 +765,12 @@ input[type="checkbox"] { accent-color: var(--primary); width: 17px; height: 17px
 .member-row:last-child { border-bottom: none; }
 .member-row .m-info { flex: 1; min-width: 0; }
 .member-row .m-name { font-weight: 600; }
-.member-row .m-email { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member-row .m-email { font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
 
 .activity-row { display: flex; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border); }
 .activity-row:last-child { border-bottom: none; }
 .activity-row .a-body { flex: 1; font-size: 14px; min-width: 0; }
-.activity-row .a-time { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.activity-row .a-time { font-size: 12px; color: var(--text-3); }
 
 /* ---------- auth ---------- */
 .auth-wrap {
@@ -814,6 +812,38 @@ input[type="checkbox"] { accent-color: var(--primary); width: 17px; height: 17px
   }
 }
 @keyframes shimmer { to { transform: translateX(100%); } }
+
+/* ---------- mobile optimisation ----------
+   Small screens must show every component in full: no ellipsis truncation,
+   no horizontally hidden tabs. Text wraps instead of being cut off. */
+@media (max-width: 560px) {
+  /* Tabs wrap onto as many rows as needed — nothing hidden off-screen. */
+  .tabs {
+    flex-wrap: wrap;
+    height: auto;
+    position: static;
+    row-gap: 2px;
+  }
+  .tab { flex: 1 1 auto; text-align: center; }
+
+  /* Sticky offsets assume fixed --topbar-h/--tabs-h; on mobile the bars
+     wrap to variable height, so let them scroll normally. */
+  .date-divider { position: static; }
+
+  /* Stat cards: give the text column room to breathe. */
+  .stat-card { padding: 12px 14px; gap: 10px; }
+  .stat-card .stat-value { font-size: 17px; }
+
+  /* Group card stats stay 3-up but labels may wrap to two lines. */
+  .gc-stats { gap: 8px 10px; }
+
+  /* Expense rows: keep amounts right-aligned, let titles wrap. */
+  .expense-row { gap: 10px; }
+
+  /* Modals become full-width bottom sheets already; tighten padding. */
+  .modal-head { padding: 18px 14px 8px; }
+  .modal-body { padding: 4px 14px 14px; }
+}
 
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

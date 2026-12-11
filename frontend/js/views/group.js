@@ -608,7 +608,7 @@ const GroupView = (() => {
           <div class="wallet-card">
             <div class="w-name">${TYPE_ICONS[w.type] || '👛'} ${esc(w.name)}</div>
             <div class="w-balance ${w.balance >= 0 ? '' : 'amount-out'}" style="${w.balance < 0 ? 'color:var(--danger)' : ''}">${Fmt.money(w.balance, w.currency)}</div>
-            <div class="tiny">opening ${Fmt.money(w.openingBalance, w.currency)} · ${esc(w.type)}</div>
+            <div class="tiny">opening ${Fmt.money(w.openingBalance, w.currency)}${w.type ? ' · ' + esc(w.type) : ''}</div>
             <div class="row" style="margin-top:6px">
               <button class="btn btn-sm wallet-edit" data-wid="${esc(w.walletId)}">Edit</button>
               <button class="btn btn-sm btn-ghost wallet-archive" data-wid="${esc(w.walletId)}" style="color:var(--danger)">Archive</button>
