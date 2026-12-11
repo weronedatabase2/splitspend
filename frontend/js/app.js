@@ -143,7 +143,13 @@ const Router = (() => {
     app.innerHTML = `
       ${App.shellHTML(activeNav('profile'))}
       <main class="main" style="max-width:640px">
-        <div class="page-head"><h1>Profile</h1></div>
+        <div class="page-head">
+          ${avatarHTML(u.name, 'avatar-lg')}
+          <div>
+            <h1 style="font-size:22px">${esc(u.name)}</h1>
+            <div class="tiny">${esc(u.email)}</div>
+          </div>
+        </div>
         <div class="card">
           <h3>Account</h3>
           <div class="kv"><span class="k">Email</span><span class="v">${esc(u.email)}</span></div>
@@ -188,6 +194,8 @@ const Router = (() => {
           <div class="kv"><span class="k">API URL</span><span class="v tiny" style="word-break:break-all">${esc((window.APP_CONFIG || {}).API_URL || '(not configured)')}</span></div>
         </div>
       </main>`;
+
+    enhancePasswordToggles(app);
 
     document.getElementById('profile-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -269,6 +277,32 @@ document.addEventListener('click', (ev) => {
   }
 });
 
+/* Theme toggle buttons (topbar + auth pages). */
+document.addEventListener('click', (ev) => {
+  if (ev.target && ev.target.closest && ev.target.closest('.theme-toggle')) {
+    Theme.toggle();
+  }
+});
+
+/* Keyboard shortcuts (efficiency boost):
+   - N → add a new expense (on a group page)
+   - / → focus the first search box on the page
+   Shortcuts are ignored while typing in a field or inside an open modal. */
+document.addEventListener('keydown', (ev) => {
+  if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const tag = (ev.target && ev.target.tagName) || '';
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (ev.target && ev.target.isContentEditable)) return;
+  if (Modal.isOpen()) return; // modals handle their own keys (Escape, focus trap)
+  const k = (ev.key || '').toLowerCase();
+  if (k === 'n' && location.hash.indexOf('#/group/') === 0) {
+    ev.preventDefault();
+    GroupView.newExpense();
+  } else if (ev.key === '/') {
+    const search = document.querySelector('#groups-search') || document.querySelector('#f-q');
+    if (search) { ev.preventDefault(); search.focus(); search.select(); }
+  }
+});
+
 /* Config banner: warn if the API URL is not set. */
 function showConfigBanner() {
   const cfg = window.APP_CONFIG || {};
@@ -285,6 +319,7 @@ function showConfigBanner() {
 
 /* Boot. */
 (async function boot() {
+  Theme.init();
   showConfigBanner();
   Sync.init();
 

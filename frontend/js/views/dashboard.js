@@ -1,5 +1,9 @@
 /**
  * views/dashboard.js — the user's groups: list, create, join.
+ *
+ * UX features: client-side search, skeleton loading, per-group monthly
+ * stats (spent / income / your balance) filled in progressively, and
+ * click-to-copy invite codes.
  */
 
 const DashboardView = (() => {
@@ -10,6 +14,9 @@ const DashboardView = (() => {
     friends: { icon: '🎉', label: 'Friends' },
     other: { icon: '📁', label: 'Group' }
   };
+
+  // groupId -> groupSummary (cached so we only fetch what we're missing).
+  const _summaries = {};
 
   async function render() {
     const app = document.getElementById('app');
@@ -25,30 +32,105 @@ const DashboardView = (() => {
         <div class="page-head">
           <h1>Your groups</h1>
           <div class="spacer"></div>
+          <input class="input hidden" id="groups-search" placeholder="Search groups…  ( / )"
+                 style="max-width:220px" aria-label="Search groups">
           <button class="btn" id="join-btn">🔑 Join with code</button>
           <button class="btn btn-primary" id="create-btn">＋ New group</button>
         </div>
         <div id="groups-grid" class="grid grid-2">
-          <div class="empty-state"><div class="es-icon">⏳</div>Loading…</div>
+          ${skeletonCardsHTML(4)}
         </div>
       </main>
     `;
   }
 
+  function skeletonCardsHTML(n) {
+    let html = '';
+    for (let i = 0; i < n; i++) {
+      html += `
+        <div class="group-card" style="--i:${i};cursor:default" aria-hidden="true">
+          <div class="gc-top">
+            <div class="skeleton sk-circle"></div>
+            <div style="flex:1">
+              <div class="skeleton sk-line" style="width:55%"></div>
+              <div class="skeleton sk-line" style="width:35%;height:9px"></div>
+            </div>
+          </div>
+          <div class="gc-stats">
+            <div><div class="skeleton sk-line" style="width:70%;height:9px"></div><div class="skeleton sk-line" style="width:90%"></div></div>
+            <div><div class="skeleton sk-line" style="width:70%;height:9px"></div><div class="skeleton sk-line" style="width:90%"></div></div>
+            <div><div class="skeleton sk-line" style="width:70%;height:9px"></div><div class="skeleton sk-line" style="width:90%"></div></div>
+          </div>
+          <div class="skeleton sk-line" style="width:40%"></div>
+        </div>`;
+    }
+    return html;
+  }
+
   function bind() {
     document.getElementById('create-btn').addEventListener('click', openCreateModal);
     document.getElementById('join-btn').addEventListener('click', openJoinModal);
+
+    // Show the search box only when there is something to search.
+    const search = document.getElementById('groups-search');
+    search.addEventListener('input', debounce(() => filterGroups(search.value), 120));
+    search.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { search.value = ''; filterGroups(''); search.blur(); }
+    });
   }
 
-  async function refresh() {
+  async function refresh(detail) {
     const grid = document.getElementById('groups-grid');
     if (!grid) return;
     try {
       const groups = await Api.call('listMyGroups', {});
       Store.setGroups(groups);
       renderGroups(groups);
+      fillSummaries(groups, detail);
     } catch (err) {
-      grid.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div>${esc(err.message)}</div>`;
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="es-icon">⚠️</div><p>${esc(err.message)}</p></div>`;
+    }
+  }
+
+  /** Progressively fetch per-group summaries (month totals + your net). */
+  async function fillSummaries(groups, detail) {
+    const month = currentMonth();
+    const wanted = detail && detail.groupId
+      ? groups.filter(g => g.groupId === detail.groupId)
+      : groups.filter(g => !_summaries[g.groupId]);
+    if (!wanted.length) return;
+
+    await Promise.allSettled(wanted.map(async (g) => {
+      try {
+        const s = await Api.call('groupSummary', { groupId: g.groupId, month });
+        _summaries[g.groupId] = s;
+        updateGroupCardStats(g.groupId);
+      } catch (e) { /* leave the placeholder in place */ }
+    }));
+  }
+
+  function filterGroups(q) {
+    const query = String(q || '').trim().toLowerCase();
+    const grid = document.getElementById('groups-grid');
+    if (!grid) return;
+    let visible = 0;
+    grid.querySelectorAll('.group-card[data-gid]').forEach(card => {
+      const match = !query || (card.getAttribute('data-search') || '').indexOf(query) !== -1;
+      card.classList.toggle('hidden', !match);
+      if (match) visible++;
+    });
+    // Empty-search feedback.
+    let none = grid.querySelector('.search-none');
+    if (!visible && query) {
+      if (!none) {
+        none = document.createElement('div');
+        none.className = 'empty-state search-none';
+        none.style.gridColumn = '1/-1';
+        none.innerHTML = `<div class="es-icon">🔍</div><p>No groups match “${esc(query)}”.</p>`;
+        grid.appendChild(none);
+      }
+    } else if (none) {
+      none.remove();
     }
   }
 
@@ -63,40 +145,113 @@ const DashboardView = (() => {
   function renderGroups(groups) {
     const grid = document.getElementById('groups-grid');
     if (!grid) return;
+
+    const search = document.getElementById('groups-search');
+    if (search) {
+      // Reveal the search box once there is content worth searching.
+      search.classList.toggle('hidden', groups.length < 3);
+    }
+
     if (!groups.length) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column:1/-1">
           <div class="es-icon">🪶</div>
           <p><strong>No groups yet.</strong></p>
           <p class="small muted">Create a family, trip or friends group — then invite people with the invite code.</p>
-          <button class="btn btn-primary" id="empty-create" style="margin-top:10px">＋ Create your first group</button>
+          <div class="row" style="justify-content:center;margin-top:12px;flex-wrap:wrap">
+            <button class="btn btn-primary" id="empty-create" style="flex:0 0 auto">＋ Create your first group</button>
+            <button class="btn" id="empty-join" style="flex:0 0 auto">🔑 Join with code</button>
+          </div>
         </div>`;
       const btn = document.getElementById('empty-create');
       if (btn) btn.addEventListener('click', openCreateModal);
+      const joinBtn = document.getElementById('empty-join');
+      if (joinBtn) joinBtn.addEventListener('click', openJoinModal);
       return;
     }
 
-    grid.innerHTML = groups.map(g => {
+    grid.innerHTML = groups.map((g, i) => {
       const meta = TYPE_META[g.type] || TYPE_META.other;
+      const searchKey = [g.name, meta.label, g.currency].join(' ').toLowerCase();
       return `
-        <div class="group-card" data-gid="${esc(g.groupId)}">
+        <div class="group-card" data-gid="${esc(g.groupId)}" data-search="${esc(searchKey)}"
+             style="--i:${i}" tabindex="0" role="link" aria-label="Open ${esc(g.name)}">
           <div class="gc-top">
             <div class="gc-icon" style="background:${Colors.forString(g.groupId)}22">${meta.icon}</div>
-            <div>
+            <div class="gc-headtext">
               <div class="gc-name">${esc(g.name)}</div>
               <div class="gc-meta">${esc(meta.label)} · ${esc(g.currency)} · ${g.memberCount} member${g.memberCount === 1 ? '' : 's'}${g.isOwner ? ' · you own this' : ''}</div>
             </div>
+            ${g.isOwner ? '<span class="chip chip-primary">owner</span>' : ''}
           </div>
-          <div class="gc-balance-label">Invite code</div>
-          <div class="mono" style="font-weight:700;letter-spacing:.12em">${esc(g.inviteCode)}</div>
+          <div class="gc-stats" id="gcs-${esc(g.groupId)}">${statsSkeletonHTML()}</div>
+          <div class="gc-foot">
+            <button class="chip mono gc-invite" data-code="${esc(g.inviteCode)}"
+                    title="Click to copy invite code" aria-label="Invite code ${esc(g.inviteCode)} — click to copy">
+              🎟 ${esc(g.inviteCode)}
+            </button>
+            <span class="spacer"></span>
+            <span class="gc-open">Open →</span>
+          </div>
         </div>`;
     }).join('');
 
-    grid.querySelectorAll('.group-card').forEach(card => {
-      card.addEventListener('click', () => {
-        location.hash = '#/group/' + card.getAttribute('data-gid') + '/expenses';
+    // Navigate on card activation (click, Enter or Space).
+    grid.querySelectorAll('.group-card[data-gid]').forEach(card => {
+      const open = () => { location.hash = '#/group/' + card.getAttribute('data-gid') + '/expenses'; };
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); }
       });
     });
+
+    // Click-to-copy invite codes (stopPropagation so the card doesn't navigate).
+    grid.querySelectorAll('.gc-invite').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const code = btn.getAttribute('data-code');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(
+            () => toast('Invite code copied 📋', 'success'),
+            () => toast('Copy failed — code: ' + code)
+          );
+        } else {
+          toast('Copy failed — code: ' + code);
+        }
+      });
+    });
+  }
+
+  function statsSkeletonHTML() {
+    return `
+      <div class="gc-stat"><span class="gc-stat-label">Spent</span><span class="skeleton sk-line" style="width:80%;height:16px"></span></div>
+      <div class="gc-stat"><span class="gc-stat-label">Income</span><span class="skeleton sk-line" style="width:80%;height:16px"></span></div>
+      <div class="gc-stat"><span class="gc-stat-label">Your balance</span><span class="skeleton sk-line" style="width:80%;height:16px"></span></div>`;
+  }
+
+  /** Fill one card's stat row once its summary has arrived. */
+  function updateGroupCardStats(groupId) {
+    const s = _summaries[groupId];
+    const box = document.getElementById('gcs-' + groupId);
+    if (!s || !box) return;
+    const cur = s.group.currency;
+    const myNet = s.nets && Store.user ? (s.nets[Store.user.userId] || 0) : 0;
+    const netCls = myNet > 0.005 ? 'is-pos' : (myNet < -0.005 ? 'is-neg' : '');
+    const netText = myNet > 0.005 ? 'owed ' + Fmt.money(myNet, cur)
+      : (myNet < -0.005 ? 'owes ' + Fmt.money(-myNet, cur) : 'settled');
+    box.innerHTML = `
+      <div class="gc-stat" title="Expenses in ${esc(s.month)}">
+        <span class="gc-stat-label">Spent · ${esc(s.month.slice(5))}</span>
+        <span class="gc-stat-value">${Fmt.moneyShort(s.totals.expense, cur)}</span>
+      </div>
+      <div class="gc-stat" title="Income in ${esc(s.month)}">
+        <span class="gc-stat-label">Income</span>
+        <span class="gc-stat-value ${s.totals.income > 0 ? 'is-pos' : ''}">${Fmt.moneyShort(s.totals.income, cur)}</span>
+      </div>
+      <div class="gc-stat" title="Your all-time net balance in this group">
+        <span class="gc-stat-label">You</span>
+        <span class="gc-stat-value ${netCls}">${netText}</span>
+      </div>`;
   }
 
   /* ---------- create group ---------- */
@@ -155,7 +310,7 @@ const DashboardView = (() => {
         <div class="field">
           <label for="jn-code">Invite code</label>
           <input class="input mono" id="jn-code" placeholder="e.g. K7MP2Q" maxlength="12"
-                 style="text-transform:uppercase;letter-spacing:.15em;font-weight:700" required>
+                 style="text-transform:uppercase;letter-spacing:.15em;font-weight:700;text-align:center;font-size:18px" required>
           <span class="hint">Ask a group member for the code (shown on the group's Members tab).</span>
         </div>
         <div class="error-text" id="jn-error"></div>
