@@ -12,6 +12,10 @@
       if (q.get('theme')) localStorage.setItem('splitspend_theme', q.get('theme'));
       var t = localStorage.getItem('splitspend_theme');
       if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      // Seed a fake session so the router unlocks authenticated views
+      // (unless the harness explicitly wants the login screen).
+      if (q.get('view') !== 'login') localStorage.setItem('splitspend_token', 'smoke-token');
+      else localStorage.removeItem('splitspend_token');
     } catch (e) {}
   </script>
   <style>
