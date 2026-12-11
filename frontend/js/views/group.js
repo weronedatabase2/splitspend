@@ -137,7 +137,7 @@ const GroupView = (() => {
         <div class="tabs" id="group-tabs">${tabsHTML}</div>
         <div id="tab-body"></div>
       </main>
-      <button class="fab" id="fab-add" title="Add expense">＋</button>
+      <button class="fab" id="fab-add" title="Add expense — shortcut: N" aria-label="Add expense">＋</button>
     `;
   }
 
@@ -198,12 +198,13 @@ const GroupView = (() => {
     const monthOptions = monthSelectHTML(f.month);
 
     body.innerHTML = `
+      <div id="stats-strip">${statsStripHTML()}</div>
       <div class="card" style="padding:12px">
         <div class="row" style="flex-wrap:wrap">
-          <select class="select" id="f-month" style="flex:1;min-width:140px">${monthOptions}</select>
-          <select class="select" id="f-category" style="flex:1;min-width:150px">${categoryOptions}</select>
-          <select class="select" id="f-payer" style="flex:1;min-width:130px">${payerOptions}</select>
-          <input class="input" id="f-q" placeholder="Search notes…" style="flex:2;min-width:160px" value="${esc(f.q)}">
+          <select class="select" id="f-month" style="flex:1;min-width:140px" aria-label="Filter by month">${monthOptions}</select>
+          <select class="select" id="f-category" style="flex:1;min-width:150px" aria-label="Filter by category">${categoryOptions}</select>
+          <select class="select" id="f-payer" style="flex:1;min-width:130px" aria-label="Filter by payer">${payerOptions}</select>
+          <input class="input" id="f-q" placeholder="Search notes…  ( / )" style="flex:2;min-width:160px" value="${esc(f.q)}" aria-label="Search notes">
         </div>
       </div>
       <div id="expense-list">${expenseListHTML()}</div>
@@ -226,11 +227,84 @@ const GroupView = (() => {
       state.filters.q = ev.target.value;
       await loadExpenses(); renderExpensesTabBodyOnly();
     }, 350));
+
+    bindClearFilters();
+    animateStats(document.getElementById('stats-strip'));
+  }
+
+  /** Month headline stats: spent / income / net / your balance. */
+  function statsStripHTML() {
+    const s = Store.summary;
+    const g = Store.group;
+    if (!s || !s.totals || !g) return '';
+    const cur = g.group.currency;
+    const monthLabel = s.month
+      ? new Date(s.month + '-01T00:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+      : '';
+    const myNet = (s.nets && Store.user) ? (Number(s.nets[Store.user.userId]) || 0) : 0;
+    const netCls = myNet > 0.005 ? 'is-success' : (myNet < -0.005 ? 'is-danger' : '');
+    const netText = myNet > 0.005 ? 'owed to you' : (myNet < -0.005 ? 'you owe' : 'settled');
+    const netValue = Math.abs(myNet) < 0.005 ? Fmt.money(0, cur) : Fmt.money(Math.abs(myNet), cur);
+
+    return `
+      <div class="stats-strip">
+        <div class="stat-card is-danger" style="--i:0">
+          <div class="stat-icon">💸</div>
+          <div style="min-width:0">
+            <div class="stat-value" data-count="${s.totals.expense}" data-currency="${esc(cur)}">${Fmt.money(s.totals.expense, cur)}</div>
+            <div class="stat-label">Spent · ${esc(monthLabel)}</div>
+          </div>
+        </div>
+        <div class="stat-card is-success" style="--i:1">
+          <div class="stat-icon">💰</div>
+          <div style="min-width:0">
+            <div class="stat-value" data-count="${s.totals.income}" data-currency="${esc(cur)}">${Fmt.money(s.totals.income, cur)}</div>
+            <div class="stat-label">Income · ${esc(monthLabel)}</div>
+          </div>
+        </div>
+        <div class="stat-card ${s.totals.net >= 0 ? 'is-success' : 'is-danger'}" style="--i:2">
+          <div class="stat-icon">⚖️</div>
+          <div style="min-width:0">
+            <div class="stat-value" data-count="${s.totals.net}" data-currency="${esc(cur)}">${Fmt.money(s.totals.net, cur)}</div>
+            <div class="stat-label">Net this month</div>
+          </div>
+        </div>
+        <div class="stat-card ${netCls}" style="--i:3">
+          <div class="stat-icon">🧑‍🤝‍🧑</div>
+          <div style="min-width:0">
+            <div class="stat-value">${netValue}</div>
+            <div class="stat-label">${netText} · all time</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /** Count-up animation for the stat values (respects prefers-reduced-motion). */
+  function animateStats(container) {
+    if (!container) return;
+    container.querySelectorAll('.stat-value[data-count]').forEach(el => {
+      const target = Number(el.getAttribute('data-count')) || 0;
+      const cur = el.getAttribute('data-currency') || '';
+      countUp(el, target, (n) => Fmt.money(n, cur), 550);
+    });
+  }
+
+  function bindClearFilters() {
+    const btn = document.getElementById('clear-filters');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      state.filters = { month: '', categoryId: '', payerId: '', q: '' };
+      await Promise.all([loadExpenses(), loadSummary()]);
+      renderExpensesTab(document.getElementById('tab-body'));
+    });
   }
 
   function renderExpensesTabBodyOnly() {
     const list = document.getElementById('expense-list');
     if (list) list.innerHTML = expenseListHTML();
+    const strip = document.getElementById('stats-strip');
+    if (strip) { strip.innerHTML = statsStripHTML(); animateStats(strip); }
+    bindClearFilters();
   }
 
   function monthSelectHTML(selected) {
@@ -1110,5 +1184,11 @@ const GroupView = (() => {
     });
   }
 
-  return { render, openExpenseDetail, onSyncChange: softReload };
+  /** Open the add-expense modal (used by the global "N" shortcut). */
+  function newExpense() {
+    if (!Store.group) return;
+    ExpenseForm.open({}, softReload);
+  }
+
+  return { render, newExpense, openExpenseDetail, onSyncChange: softReload };
 })();
